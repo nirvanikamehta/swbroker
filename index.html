@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Signal Watch relay</title>
+<style>body{margin:0;background:#0f172a;color:#e2e8f0;font:13px system-ui;padding:10px}b{color:#4ade80}.w{color:#fbbf24}</style></head>
+<body><div id="s">Starting…</div>
+<script>
+{
+const side=new URLSearchParams(location.search).get('side')||'';
+const bc=new BroadcastChannel('swbroker');
+const S=document.getElementById('s');
+let n=0,last='';
+const name=ch=>ch==='920793701717012510'?'SDT':'EMP';
+if(side==='dc'){
+  document.title='Relay · Discord';
+  S.innerHTML='<span class="w">Discord side — waiting for Discord Link…</span><br>Keep this small window open.';
+  addEventListener('message',e=>{
+    if(e.origin!=='https://discord.com'||!e.data||!e.data.empLink)return;
+    bc.postMessage(e.data);n++;last=name(e.data.ch);
+    try{e.source.postMessage({relayAck:1},'https://discord.com')}catch(x){}
+    S.innerHTML='<b>✓ '+last+' relay</b> · '+(e.data.msgs||[]).length+' messages · sent '+n+'<br>Keep this small window open.';
+  });
+}else if(side==='tv'){
+  document.title='Relay · TradingView';
+  S.innerHTML='<span class="w">TradingView side — waiting for Discord…</span><br>Keep this small window open.';
+  const seen={};
+  bc.onmessage=ev=>{
+    const d=ev.data;if(!d||!d.empLink)return;
+    let ok=false;try{if(opener&&!opener.closed){opener.postMessage(d,'https://www.tradingview.com');ok=true}}catch(x){}
+    n++;seen[name(d.ch)]=Date.now();
+    const live=Object.keys(seen).filter(k=>Date.now()-seen[k]<30000).join(' + ')||'—';
+    S.innerHTML=(ok?'<b>✓ Relay to Signal Watch</b>':'<span class="w">Signal Watch tab not found — open this from its Relay button</span>')+' · from '+live+' · updates '+n+'<br>Keep this small window open.';
+  };
+}else{
+  S.textContent='Signal Watch relay page. Open it from Signal Watch (Relay button) or from Discord Link.';
+}
+}
+</script></body></html>
